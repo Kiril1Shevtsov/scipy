@@ -969,8 +969,11 @@ def qmr(A, b, x0=None, *, rtol=1e-5, atol=0., maxiter=None, M1=None, M2=None,
     epsilon, q, d, p, s = None, None, None, None, None
 
     for iteration in range(maxiter):
-        if np.linalg.norm(r) < atol:  # Are we done?
-            return x, 0
+        if np.linalg.norm(r) <= atol:
+            # After the first iteration, the recursive residual can differ
+            # from the residual of the iterate that will be returned.
+            if iteration == 0 or np.linalg.norm(b - A.matvec(x)) <= atol:
+                return x, 0
         if np.abs(rho) < rhotol:  # rho breakdown
             return x, -10
         if np.abs(xi) < xitol:  # xi breakdown
@@ -1047,5 +1050,7 @@ def qmr(A, b, x0=None, *, rtol=1e-5, atol=0., maxiter=None, M1=None, M2=None,
             callback(x)
 
     else:  # for loop exhausted
-        # Return incomplete progress
+        # The final update can meet the tolerance without another step.
+        if maxiter > 0 and np.linalg.norm(b - A.matvec(x)) <= atol:
+            return x, 0
         return x, maxiter

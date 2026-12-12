@@ -749,6 +749,33 @@ class TestQMR:
         assert xp_vector_norm(A @ x - b) <= rtol * xp_vector_norm(b)
 
 
+    def test_reported_convergence_requires_true_residual(self):
+        # Eigenvalues 2 and 2**29, in the [1, 1] and [1, -1] directions.
+        # The exact solution is [-1, -1], but the recursively updated
+        # residual can be small while the returned iterate misses tolerance.
+        A = np.array([[2**28 + 1, 1 - 2**28], [1 - 2**28, 2**28 + 1.]])
+        b = np.array([-2., -2.])
+        rtol = 1e-12
+        x, info = qmr(A, b, rtol=rtol, maxiter=80)
+        assert info != 0 or np.linalg.norm(b - A @ x) <= rtol * np.linalg.norm(b)
+
+    def test_convergence_on_last_iteration(self):
+        count = []
+        x, info = qmr(np.eye(1), [2.], maxiter=1, rtol=0, atol=0,
+                      callback=lambda value: count.append(value.copy()))
+        assert info == 0
+        assert len(count) == 1
+        assert_allclose(x, [2.], rtol=0, atol=0)
+
+    def test_exact_initial_guess_with_zero_tolerance(self):
+        count = []
+        x, info = qmr(np.eye(2), [2., -1.], x0=[2., -1.], rtol=0, atol=0,
+                      callback=lambda value: count.append(value.copy()))
+        assert info == 0
+        assert not count
+        assert_allclose(x, [2., -1.], rtol=0, atol=0)
+
+
 class TestGMRES:
     def test_basic(self):
         A = np.vander(np.arange(10) + 1)[:, ::-1]
